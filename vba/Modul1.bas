@@ -777,10 +777,10 @@ Private Sub ErstellePDF(ordner As String, kuerzel As String, vollname As String,
     Dim tabelleStartZeile As Long: tabelleStartZeile = 6 ' erste Datenzeile nach Kopf
 
     ' Ausschluss-Prefixe fuer Nicht-Datenwerte in Spalte 1
-    Dim skip(8) As String
+    Dim skip(9) As String
     skip(0) = "Mehr": skip(1) = "Von": skip(2) = "Bag": skip(3) = "Entf"
     skip(4) = "Vert": skip(5) = "Anz":  skip(6) = "Korr": skip(7) = "erf"
-    skip(8) = "zu z"
+    skip(8) = "zu z": skip(9) = "abr"
 
     For zRow = tabelleStartZeile To z
         Dim datumVal   As String: datumVal = CStr(wsTmp.Cells(zRow, 1).Value)
@@ -790,7 +790,7 @@ Private Sub ErstellePDF(ordner As String, kuerzel As String, vollname As String,
         ' Pruefen ob Zeile eine echte Detailzeile ist (kein Titel/Kennzahl)
         Dim istDetail As Boolean: istDetail = True
         Dim sk As Integer
-        For sk = 0 To 8
+        For sk = 0 To 9
             If Left(datumVal, Len(skip(sk))) = skip(sk) Then
                 istDetail = False: Exit For
             End If
@@ -878,9 +878,9 @@ End Sub
 '  Schreibt ab Zeile z in Spalte A und gibt die naechste freie Zeile zurueck.
 '  Die Korrektur wird zu den Vertretungen addiert:
 '      Anzahl abrechenbare Vertretungen = Summenwert + Korrektur
-'  Die Zeilen "Korrektur Vertretungen" und "Korrekturhinweis" erscheinen
-'  nur, wenn eine Korrektur bzw. ein Hinweis eingetragen ist.
-'  hinweisZeile (Rueckgabe): Zeile des Korrekturhinweises, 0 = keiner
+'  Die Zeile "Korrektur Vertretungen" (mit dem Korrekturhinweis daneben)
+'  erscheint nur, wenn eine Korrektur oder ein Hinweis eingetragen ist.
+'  hinweisZeile (Rueckgabe): Zeile mit Korrekturhinweis, 0 = keiner
 ' ================================================================
 Private Function SchreibeKennzahlen(ws As Worksheet, ByVal z As Long, _
     ByVal bagatell As Double, ByVal entfGesamt As Long, ByVal entfNicht As Long, _
@@ -899,32 +899,33 @@ Private Function SchreibeKennzahlen(ws As Worksheet, ByVal z As Long, _
     ws.Cells(z, 1).Value = "zu z" & Chr(228) & "hlende Vertretungen:  " & vertWert & _
         "          nicht zu z" & Chr(228) & "hlende Vertretungen:  " & vertNicht
     z = z + 1
-    ' "erfasste Vertretungen" = unkorrigierter Summenwert aus der Uebersicht
-    ws.Cells(z, 1).Value = "erfasste Vertretungen:  " & ZahlText(summeWert)
+    ' "abrechenbare Vertretungen" = unkorrigierter Summenwert aus der Uebersicht
+    ws.Cells(z, 1).Value = "abrechenbare Vertretungen:  " & ZahlText(summeWert)
     z = z + 1
 
-    ' Korrektur (wird zu den Vertretungen addiert) und Hinweis
+    ' Korrektur (wird zu den Vertretungen addiert), Hinweis in derselben Zeile daneben
     If korrWert <> 0 Or korrHinweis <> "" Then
-        ws.Cells(z, 1).Value = "Korrektur Vertretungen:  " & IIf(korrWert > 0, "+", "") & ZahlText(korrWert)
-        z = z + 1
+        Dim korrText As String
+        korrText = "Korrektur Vertretungen:  " & IIf(korrWert > 0, "+", "") & ZahlText(korrWert)
         If korrHinweis <> "" Then
-            ' Ueber die ganze Tabellenbreite, mit Zeilenumbruch bei langem Text
+            korrText = korrText & "          Korrekturhinweis:  " & korrHinweis
+            ' Ueber die ganze Tabellenbreite, mit Zeilenumbruch bei langem Hinweis
             With ws.Range(ws.Cells(z, 1), ws.Cells(z, 9))
                 .Merge
                 .HorizontalAlignment = xlLeft
                 .VerticalAlignment = xlTop
                 .WrapText = True
             End With
-            ws.Cells(z, 1).Value = "Korrekturhinweis:  " & korrHinweis
             hinweisZeile = z
-            z = z + 1
         End If
+        ws.Cells(z, 1).Value = korrText
+        z = z + 1
     End If
 
     Dim abrechenbar As Double
     abrechenbar = summeWert + korrWert
     With ws.Cells(z, 1)
-        .Value = "Anzahl abrechenbare Vertretungen:  " & ZahlText(abrechenbar) & _
+        .Value = "Korrigierte Anzahl abrechenbarer Vertretungen:  " & ZahlText(abrechenbar) & _
                  IIf(korrWert <> 0, "   (inkl. Korrektur)", "")
         .Font.Bold = True
         If bagatell > 0 And abrechenbar > bagatell Then .Font.Color = RGB(0, 128, 0)
