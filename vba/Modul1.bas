@@ -333,8 +333,20 @@ End Sub
 
 ' ================================================================
 '  MAKRO 3: Summen in Tabelle Uebersicht
+'  Quelle wahlweise
+'    - Tabelle1 (Untis-Export, ein Monat) wie bisher, oder
+'    - Tabellen "Vertretungen" und "Entfaelle" (Vertretungsplan, mehrere
+'      Monate): der Monat wird abgefragt (siehe Modul3).
+'  Gefragt wird nur, wenn beide Quellen Daten enthalten. Quelle und
+'  Monat werden in der Tabelle "Abrechnungsmonat" festgehalten; daraus
+'  lesen PDFs erstellen und LBV-Formular erstellen den Monat.
 ' ================================================================
 Sub SummenInTabelleUebersicht()
+    SummenEinlesenIntern 0
+End Sub
+
+' vorgabeQuelle: 0 = nachfragen, 1 = Tabelle1, 2 = Vertretungen/Entfaelle
+Public Sub SummenEinlesenIntern(ByVal vorgabeQuelle As Long)
     Dim ws1 As Worksheet, ws3 As Worksheet
     Dim lastRow1 As Long, lastRow3 As Long
     Dim i As Long, zellwert As String
@@ -358,6 +370,16 @@ Sub SummenInTabelleUebersicht()
 
     Set ws3 = ThisWorkbook.Sheets(Chr(220) & "bersicht")
     lastRow3 = ws3.Cells(ws3.Rows.Count, "A").End(xlUp).Row
+
+    ' Quelle waehlen (bei Vertretungen/Entfaelle zusaetzlich den Monat)
+    Dim quelle As Long: quelle = vorgabeQuelle
+    If quelle = 0 Then quelle = Modul3.QuelleWaehlen()
+    If quelle = 0 Then Exit Sub
+    Dim quelleVP As Boolean: quelleVP = (quelle = 2)
+    Dim vpMonat As Long, vpJahr As Long
+    If quelleVP Then
+        If Not Modul3.MonatAbfragen(vpMonat, vpJahr) Then Exit Sub
+    End If
 
     ' Korrektur und Korrekturhinweis werden von Hand eingetragen und beim
     ' Einlesen nicht ueberschrieben. Stehen dort noch Eintraege (z.B. aus dem
@@ -422,11 +444,21 @@ Sub SummenInTabelleUebersicht()
         ws3.Range(ws3.Cells(2, colVertN), ws3.Cells(lastRow3, colVertN)).ClearContents
     End If
 
+    Dim nichtGefunden As String: nichtGefunden = ""
+
+    ' --- Quelle Vertretungen/Entfaelle: Werte des gewaehlten Monats ---
+    If quelleVP Then
+        nichtGefunden = Modul3.VPSummenSchreiben(ws3, lastRow3, vpMonat, vpJahr, _
+                            colSumme, colEntfG, colEntfN, colVert, colVertN)
+        Modul3.AbrechnungsmonatSetzen True, vpMonat, vpJahr
+        GoTo SummenFertig
+    End If
+
+    ' --- Quelle Tabelle1 (wie bisher) ---
     lastRow1 = ws1.Cells(ws1.Rows.Count, "A").End(xlUp).Row
     aktuellesKuerzel = ""
     summenwert = 0: entfaelleZaehlend = 0: entfaelleNichtZaehlen = 0
     vertretungen = 0: vertretungenNichtZaehlen = 0
-    Dim nichtGefunden As String: nichtGefunden = ""
     Dim rawVal As String, sp As Integer, j As Long
 
     For i = 1 To lastRow1 - 1
@@ -483,12 +515,23 @@ Weiter:
             summenwert, entfaelleZaehlend, entfaelleNichtZaehlen, _
             vertretungen, vertretungenNichtZaehlen, nichtGefunden)
     End If
+    ' Monat ergibt sich wieder aus Tabelle1
+    Modul3.AbrechnungsmonatSetzen False, 0, 0
 
+SummenFertig:
     ws3.Range(ws3.Columns(1), ws3.Columns(lastColUe)).AutoFit
-    If nichtGefunden = "" Then
-        MsgBox "Fertig! Alle K" & Chr(252) & "rzel eingetragen.", vbInformation
+    Dim fertigText As String
+    If quelleVP Then
+        fertigText = "Werte f" & Chr(252) & "r " & Modul3.MonatName(vpMonat) & " " & vpJahr & _
+                     " aus den Tabellen Vertretungen und Entf" & Chr(228) & "lle eingetragen."
     Else
-        MsgBox "Nicht in " & Chr(220) & "bersicht gefunden:" & Chr(10) & nichtGefunden, vbExclamation
+        fertigText = "Werte aus Tabelle1 eingetragen."
+    End If
+    If nichtGefunden = "" Then
+        MsgBox "Fertig! " & fertigText, vbInformation
+    Else
+        MsgBox fertigText & Chr(10) & Chr(10) & _
+               "Nicht in " & Chr(220) & "bersicht gefunden:" & Chr(10) & nichtGefunden, vbExclamation
     End If
 End Sub
 
@@ -568,6 +611,13 @@ Sub PDFErstellen()
     End If
     If Not KorrekturPruefen(wsUe, colKorr, colPDF, lastRowUe) Then Exit Sub
 
+    ' Werte aus Vertretungen/Entfaelle: Monat und Jahr aus Tabelle Abrechnungsmonat
+    ' (das Schuljahr umfasst zwei Kalenderjahre -> Jahr nicht aus Informationen)
+    If Modul3.QuelleIstVertretungsplan() Then
+        If Not Modul3.AbrechnungsmonatBestaetigen("PDFs erstellen") Then Exit Sub
+        jahreszahl = CStr(Modul3.AbrJahr())
+    End If
+
     Dim speicherOrdner As String
     With Application.FileDialog(msoFileDialogFolderPicker)
         .Title = "Speicherordner f" & Chr(252) & "r PDFs w" & Chr(228) & "hlen"
@@ -591,55 +641,11 @@ Sub PDFErstellen()
         Dim kuerzel As String: kuerzel = Trim(wsUe.Cells(r, 1).Value)
         If kuerzel = "" Then GoTo NaechsterLehrer
 
-        Dim vollname As String:    vollname = ""
-        Dim zeitbereich As String: zeitbereich = ""
+        Dim vollname As String, zeitbereich As String
         Dim detailZeilen() As String
-        Dim anzDetail As Integer:  anzDetail = 0
-        ReDim detailZeilen(0)
-
-        Dim inBlock As Boolean: inBlock = False
-        Dim i As Long
-        For i = 1 To lastRow1
-            Dim zv As String: zv = Trim(ws1.Cells(i, 1).Value)
-            If Not inBlock Then
-                If LCase(zv) = LCase(kuerzel) Then
-                    vollname = Trim(ws1.Cells(i, 2).Value)
-                    inBlock = True
-                End If
-            Else
-                If InStr(zv, "Vertretungen / Entf") > 0 Then
-                    Dim dp As Integer: dp = InStr(zv, ":")
-                    If dp > 0 Then zeitbereich = Trim(Mid(zv, dp + 1))
-                ElseIf Left(zv, 10) = "Vertretung" And InStr(zv, "/") = 0 Then
-                    ' Alle Vertretungs-Zusammenfassungszeilen ignorieren
-                ElseIf Left(zv, 4) = "Entf" Or Left(zv, 5) = "Summe" Or _
-                       Left(zv, 12) = "Bereitschaft" Or Left(zv, 13) = "Pausenaufsich" Or _
-                       Left(zv, 3) = "z" & Chr(228) & "h" Or zv = "zu" Or zv = "nicht" Or _
-                       Left(zv, 5) = "z" & Chr(228) & "hle" Then
-                    ' Zusammenfassungszeilen und Fortsetzungsfragmente ignorieren
-                ElseIf zv = "Datum" Then
-                ElseIf zv <> "" Then
-                    Dim zvN As String: zvN = ""
-                    Dim ii As Long
-                    For ii = i + 1 To Application.Min(i + 5, lastRow1)
-                        zvN = Trim(ws1.Cells(ii, 1).Value)
-                        If zvN <> "" Then Exit For
-                    Next ii
-                    If InStr(zvN, "Vertretungen / Entf") > 0 Then
-                        Exit For
-                    Else
-                        Dim zeile As String: zeile = ""
-                        Dim s As Integer
-                        For s = 1 To 9
-                            zeile = zeile & IIf(s > 1, Chr(9), "") & Trim(ws1.Cells(i, s).Value)
-                        Next s
-                        ReDim Preserve detailZeilen(anzDetail)
-                        detailZeilen(anzDetail) = zeile
-                        anzDetail = anzDetail + 1
-                    End If
-                End If
-            End If
-        Next i
+        Dim anzDetail As Integer
+        ' Name, Zeitbereich und Detailzeilen aus Tabelle1 bzw. Vertretungen/Entfaelle
+        Call LehrerDetailsLesen(ws1, lastRow1, kuerzel, vollname, zeitbereich, detailZeilen, anzDetail)
 
         Dim summeWert As Double, entfGesamt As Long, entfNicht As Long
         Dim vertWert As Long, vertNicht As Long, bagatell As Double
@@ -674,6 +680,73 @@ NaechsterLehrer:
     End If
 
     MsgBox pdfErstellt & " PDF(s) erstellt in:" & Chr(10) & speicherOrdner, vbInformation
+End Sub
+
+' ================================================================
+'  Name, Zeitbereich und Detailzeilen eines Lehrers fuer die
+'  Mehrarbeitsuebersicht (Einzel- und Sammel-PDF)
+'  Quelle laut Tabelle Abrechnungsmonat:
+'    Vertretungen/Entfaelle -> Zeilen des dort eingetragenen Monats (Modul3)
+'    sonst                  -> Block des Lehrers in Tabelle1 (wie bisher)
+'  detailZeilen: je Zeile 9 Felder, durch Tab getrennt
+' ================================================================
+Private Sub LehrerDetailsLesen(ws1 As Worksheet, ByVal lastRow1 As Long, ByVal kuerzel As String, _
+    ByRef vollname As String, ByRef zeitbereich As String, _
+    ByRef detailZeilen() As String, ByRef anzDetail As Integer)
+
+    vollname = "": zeitbereich = "": anzDetail = 0
+    ReDim detailZeilen(0)
+
+    If Modul3.QuelleIstVertretungsplan() Then
+        zeitbereich = Modul3.AbrWert("Zeitbereich")
+        vollname = Modul3.NameAusPseudonyme(kuerzel)
+        Call Modul3.VPDetailZeilen(kuerzel, Modul3.AbrMonat(), Modul3.AbrJahr(), detailZeilen, anzDetail)
+        Exit Sub
+    End If
+
+    Dim inBlock As Boolean: inBlock = False
+    Dim i As Long
+    For i = 1 To lastRow1
+        Dim zv As String: zv = Trim(ws1.Cells(i, 1).Value)
+        If Not inBlock Then
+            If LCase(zv) = LCase(kuerzel) Then
+                vollname = Trim(ws1.Cells(i, 2).Value)
+                inBlock = True
+            End If
+        Else
+            If InStr(zv, "Vertretungen / Entf") > 0 Then
+                Dim dp As Integer: dp = InStr(zv, ":")
+                If dp > 0 Then zeitbereich = Trim(Mid(zv, dp + 1))
+            ElseIf Left(zv, 10) = "Vertretung" And InStr(zv, "/") = 0 Then
+                ' Alle Vertretungs-Zusammenfassungszeilen ignorieren
+            ElseIf Left(zv, 4) = "Entf" Or Left(zv, 5) = "Summe" Or _
+                   Left(zv, 12) = "Bereitschaft" Or Left(zv, 13) = "Pausenaufsich" Or _
+                   Left(zv, 3) = "z" & Chr(228) & "h" Or zv = "zu" Or zv = "nicht" Or _
+                   Left(zv, 5) = "z" & Chr(228) & "hle" Then
+                ' Zusammenfassungszeilen und Fortsetzungsfragmente ignorieren
+            ElseIf zv = "Datum" Then
+            ElseIf zv <> "" Then
+                Dim zvN As String: zvN = ""
+                Dim ii As Long
+                For ii = i + 1 To Application.Min(i + 5, lastRow1)
+                    zvN = Trim(ws1.Cells(ii, 1).Value)
+                    If zvN <> "" Then Exit For
+                Next ii
+                If InStr(zvN, "Vertretungen / Entf") > 0 Then
+                    Exit For
+                Else
+                    Dim zeile As String: zeile = ""
+                    Dim s As Integer
+                    For s = 1 To 9
+                        zeile = zeile & IIf(s > 1, Chr(9), "") & Trim(ws1.Cells(i, s).Value)
+                    Next s
+                    ReDim Preserve detailZeilen(anzDetail)
+                    detailZeilen(anzDetail) = zeile
+                    anzDetail = anzDetail + 1
+                End If
+            End If
+        End If
+    Next i
 End Sub
 
 ' ================================================================
@@ -999,6 +1072,8 @@ Sub Tabelle1Importieren()
     Application.CutCopyMode = False
     wbQuelle.Close SaveChanges:=False
     Application.ScreenUpdating = True
+    ' fuer die Vorauswahl bei "Summen einlesen" (nur wenn Tabelle Abrechnungsmonat existiert)
+    Modul3.AbrSetzenWennVorhanden "Letzter Import", "Tabelle1"
     MsgBox "Tabelle1 importiert: " & lastRowQ & " Zeilen.", vbInformation
     Exit Sub
 
@@ -1077,6 +1152,8 @@ NaechstesBlatt:
 
     ' Tabelle Uebersicht - blaue Buttons
     btnDefs(btnCount) = Chr(220) & "bersicht|Tabelle1 importieren|Tabelle1Importieren":                               btnCount = btnCount + 1
+    ' Vertretungsplan (Tabellen Vertretungen + Entfaelle, Modul3) - Monat wird beim Einlesen abgefragt
+    btnDefs(btnCount) = Chr(220) & "bersicht|Vertretungsplan importieren|VertretungsplanImportieren":                 btnCount = btnCount + 1
     btnDefs(btnCount) = Chr(220) & "bersicht|Summen einlesen|SummenInTabelleUebersicht":                              btnCount = btnCount + 1
     btnDefs(btnCount) = Chr(220) & "bersicht|K" & Chr(252) & "rzel ersetzen|NamenskuerzelErsetzenUndZellenLoeschen":  btnCount = btnCount + 1
     btnDefs(btnCount) = Chr(220) & "bersicht|K" & Chr(252) & "rzel wiederherstellen|NamenskuerzelWiederherstellen":   btnCount = btnCount + 1
@@ -1212,57 +1289,13 @@ Private Sub ErstelleSammelPDF(ordner As String, sammelK() As String, anzahl As I
     For idx = 0 To anzahl - 1
         Dim kuerzel As String: kuerzel = sammelK(idx)
 
-        ' Wir bauen den Inhalt direkt neu auf (gleiche Logik wie ErstellePDF)
-        Dim vollname As String:    vollname = ""
-        zeitbereich = ""
+        ' Name, Zeitbereich und Detailzeilen aus Tabelle1 bzw. Vertretungen/Entfaelle
+        ' (gleiche Logik wie bei den Einzel-PDFs)
+        Dim vollname As String
         Dim persNr As String:      persNr = ""
         Dim detailZeilen() As String
-        Dim anzDetail As Integer: anzDetail = 0
-        ReDim detailZeilen(0)
-
-        ' Vollname und Zeitbereich aus Tabelle1
-        Dim inBlock As Boolean: inBlock = False
-        Dim i As Long
-        For i = 1 To lastRow1
-            Dim zv As String: zv = Trim(ws1.Cells(i, 1).Value)
-            If Not inBlock Then
-                If LCase(zv) = LCase(kuerzel) Then
-                    vollname = Trim(ws1.Cells(i, 2).Value): inBlock = True
-                End If
-            Else
-                If InStr(zv, "Vertretungen / Entf") > 0 Then
-                    Dim dp As Integer: dp = InStr(zv, ":")
-                    If dp > 0 Then zeitbereich = Trim(Mid(zv, dp + 1))
-                ElseIf Left(zv, 10) = "Vertretung" And InStr(zv, "/") = 0 Then
-                    ' Alle Vertretungs-Zusammenfassungszeilen ignorieren
-                ElseIf Left(zv, 4) = "Entf" Or Left(zv, 5) = "Summe" Or _
-                       Left(zv, 12) = "Bereitschaft" Or Left(zv, 13) = "Pausenaufsich" Or _
-                       Left(zv, 3) = "z" & Chr(228) & "h" Or zv = "zu" Or zv = "nicht" Or _
-                       Left(zv, 5) = "z" & Chr(228) & "hle" Then
-                    ' Zusammenfassungszeilen und Fortsetzungsfragmente ignorieren
-                ElseIf zv = "Datum" Then
-                ElseIf zv <> "" Then
-                    Dim zvN As String: zvN = ""
-                    Dim ii As Long
-                    For ii = i + 1 To Application.Min(i + 5, lastRow1)
-                        zvN = Trim(ws1.Cells(ii, 1).Value)
-                        If zvN <> "" Then Exit For
-                    Next ii
-                    If InStr(zvN, "Vertretungen / Entf") > 0 Then
-                        Exit For
-                    Else
-                        Dim zeile As String: zeile = ""
-                        Dim s As Integer
-                        For s = 1 To 9
-                            zeile = zeile & IIf(s > 1, Chr(9), "") & Trim(ws1.Cells(i, s).Value)
-                        Next s
-                        ReDim Preserve detailZeilen(anzDetail)
-                        detailZeilen(anzDetail) = zeile
-                        anzDetail = anzDetail + 1
-                    End If
-                End If
-            End If
-        Next i
+        Dim anzDetail As Integer
+        Call LehrerDetailsLesen(ws1, lastRow1, kuerzel, vollname, zeitbereich, detailZeilen, anzDetail)
 
         ' Werte aus Uebersicht
         Dim summeWert As Double, entfGesamt As Long, entfNicht As Long
@@ -1508,6 +1541,17 @@ Sub LBVFormularErstellen()
     End If
     If Not KorrekturPruefen(wsUe, colKorr, colPDF, lastRowUe) Then Exit Sub
 
+    ' Werte aus Vertretungen/Entfaelle: Monat und Jahr aus Tabelle Abrechnungsmonat
+    ' statt aus dem Zeitbereich in Tabelle1 (Jahr nicht aus Informationen, da das
+    ' Schuljahr zwei Kalenderjahre umfasst)
+    Dim vpModus As Boolean: vpModus = Modul3.QuelleIstVertretungsplan()
+    Dim vpMonatJahr As String: vpMonatJahr = ""
+    If vpModus Then
+        If Not Modul3.AbrechnungsmonatBestaetigen("LBV-Formulare erstellen") Then Exit Sub
+        jahreszahl = CStr(Modul3.AbrJahr())
+        vpMonatJahr = Format(Modul3.AbrMonat(), "00") & Right(jahreszahl, 2)
+    End If
+
     ' Vorlagepfad aus Tabelle Informationen
     Dim vorlagePfad As String
     Dim vorlagenOrdner As String: vorlagenOrdner = ""
@@ -1617,7 +1661,8 @@ Sub LBVFormularErstellen()
         Dim vollnameL As String: vollnameL = ""
         Dim i As Long
         Dim inBlockL As Boolean: inBlockL = False
-        For i = 1 To lastRow1
+        ' Tabelle1 nur durchsuchen, wenn die Werte von dort stammen
+        For i = 1 To IIf(vpModus, 0, lastRow1)
             Dim zvL As String: zvL = Trim(ws1.Cells(i, 1).Value)
             ' Kuerzel-Zeile: Vollname aus Spalte B lesen
             If LCase(zvL) = LCase(kuerzel) Then
@@ -1661,7 +1706,9 @@ Sub LBVFormularErstellen()
 
         ' Zeitbereich -> MMJJ
         Dim monatJahr As String: monatJahr = ""
-        If zeitbereichL <> "" Then
+        If vpModus Then
+            monatJahr = vpMonatJahr          ' aus Tabelle Abrechnungsmonat
+        ElseIf zeitbereichL <> "" Then
             Dim zt() As String: zt = Split(zeitbereichL, "-")
             If UBound(zt) >= 0 Then
                 Dim ld As String: ld = Trim(zt(UBound(zt)))

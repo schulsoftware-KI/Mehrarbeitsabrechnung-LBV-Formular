@@ -267,28 +267,28 @@
 <section id="neu">
   <div class="wrap">
     <div class="section-head">
-      <div class="eyebrow">Neu · 15. November 2026</div>
-      <h2>Korrekturen und eine klarere Abrechnung</h2>
-      <p>Vertretungen lassen sich jetzt von Hand korrigieren, und die Abrechnungs-PDF zeigt genauer, wie die abrechenbaren Vertretungen zustande kommen.</p>
+      <div class="eyebrow">Neu · 5. Dezember 2026</div>
+      <h2>Abrechnen direkt aus dem Vertretungsplan</h2>
+      <p>Neben dem Untis-Export lässt sich jetzt auch eine Vertretungsplan-Datei mit den Tabellen „Vertretungen“ und „Entfälle“ einlesen. Sie kann das ganze Schuljahr umfassen – abgerechnet wird der Monat, den Sie beim Einlesen wählen.</p>
     </div>
     <div class="features">
       <div class="feature new">
-        <span class="tag new">Korrektur</span>
-        <h3>Vertretungen korrigieren</h3>
-        <p>In der Übersicht gibt es die Spalten „Korrektur“ und „Korrekturhinweis“. Die Zahl wird zu den Vertretungen addiert, ein negativer Wert zieht ab. Die Korrektur zählt bei „Nur Abrechnungsfähige“, in der Abrechnungs-PDF und im LBV-Formular. Stehen beim Einlesen noch Korrekturen aus dem Vormonat drin, fragt das Makro nach, damit nichts doppelt abgerechnet wird.</p>
+        <span class="tag new">Import</span>
+        <h3>Vertretungsplan importieren</h3>
+        <p>Der neue Button „Vertretungsplan importieren“ kopiert die Tabellen „Vertretungen“ und „Entfälle“ in die Arbeitsmappe und bietet gleich an, die Übersicht zu befüllen. „Tabelle1 importieren“ für den Untis-Export bleibt unverändert.</p>
       </div>
       <div class="feature new">
-        <span class="tag new">Abrechnung</span>
-        <h3>Klarere Mehrarbeitsübersicht</h3>
-        <p>Die PDF zeigt zu zählende und nicht zu zählende Vertretungen, die abrechenbaren Vertretungen laut Summenwert, die Korrektur mit dem Korrekturhinweis daneben und die korrigierte Anzahl abrechenbarer Vertretungen. „Zur Kenntnis genommen“ und die Unterschriftsfelder entfallen.</p>
+        <span class="tag new">Monat</span>
+        <h3>Abrechnungsmonat wählen</h3>
+        <p>„Summen einlesen“ zeigt die Monate, die in den Daten vorkommen, und fragt, welcher abgerechnet wird, z. B. 11/2026. Sind beide Quellen vorhanden, wählen Sie vorher zwischen Untis-Export und Vertretungsplan.</p>
       </div>
       <div class="feature new">
         <span class="tag new">Formular</span>
-        <h3>Nur sinnvolle LBV-Formulare</h3>
-        <p>Das LBV-Formular erhält die korrigierte Stundenzahl. Lehrkräfte mit weniger als einer abrechenbaren Vertretung bekommen kein Formular mehr; früher konnte dort „000“ oder ein negativer Wert stehen. Sie werden am Ende aufgelistet.</p>
+        <h3>Richtiger Monat in PDF und LBV-Formular</h3>
+        <p>Die neue Tabelle „Abrechnungsmonat“ hält fest, für welchen Monat die Übersicht gilt. Abrechnungs-PDFs und LBV-Formulare übernehmen Monat und Jahr von dort – auch beim Jahreswechsel im Schuljahr – und fragen vorher zur Sicherheit nach.</p>
       </div>
     </div>
-    <div class="callout"><b>Aktualisieren:</b> Nur <code>vba/Modul1.bas</code> neu importieren, die Hilfsprogramme (EXE-Dateien) bleiben gleich. In einer älteren Arbeitsmappe in der Übersicht die Spalten „Korrektur“ und „Korrekturhinweis“ anlegen. Die bisherige Spalte „Vertretungen“ darf „zu zählende Vertretungen“ heißen, beide Namen werden erkannt. Die <a href="beispiel/Vertretungsabrechnung_Beispiel.xlsm" download>Beispieldatei</a> enthält bereits alles.</div>
+    <div class="callout"><b>Aktualisieren:</b> <code>vba/Modul1.bas</code> neu importieren und <code>vba/Modul3.bas</code> zusätzlich importieren (Modul3 wird auch benötigt, wenn Sie nur den Untis-Export nutzen). Danach in der Tabelle Informationen einmal „Buttons erstellen“ klicken. Die Hilfsprogramme (EXE-Dateien) bleiben gleich. Die <a href="beispiel/Vertretungsabrechnung_Beispiel.xlsm" download>Beispieldatei</a> enthält bereits alles, inklusive Beispieldaten in „Vertretungen“ und „Entfälle“.</div>
   </div>
 </section>
 
@@ -303,8 +303,8 @@
     <div class="features">
       <div class="feature">
         <span class="tag">Import</span>
-        <h3>Untis-Export einlesen</h3>
-        <p>Die Vertretungsabrechnung aus Untis wird importiert und je Lehrkraft summiert – Entfälle, Vertretungen und Bagatellgrenze inklusive.</p>
+        <h3>Untis-Export oder Vertretungsplan einlesen</h3>
+        <p>Die Vertretungsabrechnung aus Untis oder die Tabellen „Vertretungen“ und „Entfälle“ eines Vertretungsplans werden importiert und je Lehrkraft summiert – Entfälle, Vertretungen und Bagatellgrenze inklusive. Beim Vertretungsplan wählen Sie den Abrechnungsmonat.</p>
       </div>
       <div class="feature">
         <span class="tag">Pseudonyme</span>
@@ -389,8 +389,8 @@
       <h2>Ablauf einer Abrechnung</h2>
     </div>
     <ol class="steps">
-      <li><b>In Untis exportieren.</b> Berichte → Vertretungsplanung → Vertretungsabrechnung, Abrechnungsmonat wählen und als Excel exportieren.</li>
-      <li><b>Einlesen.</b> In der Arbeitsmappe „Tabelle1 importieren“, danach in der Übersicht „Summen einlesen“.</li>
+      <li><b>Daten holen.</b> Entweder in Untis Berichte → Vertretungsplanung → Vertretungsabrechnung, Abrechnungsmonat wählen und als Excel exportieren – oder die Vertretungsplan-Datei mit den Tabellen „Vertretungen“ und „Entfälle“ bereithalten.</li>
+      <li><b>Einlesen.</b> „Tabelle1 importieren“ bzw. „Vertretungsplan importieren“, danach in der Übersicht „Summen einlesen“. Beim Vertretungsplan den Abrechnungsmonat wählen, z. B. 11/2026.</li>
       <li><b>Bei Bedarf korrigieren.</b> In den Spalten „Korrektur“ und „Korrekturhinweis“ Vertretungen nachtragen oder abziehen – die Korrektur zählt in Abrechnungs-PDF und LBV-Formular mit.</li>
       <li><b>Lehrkräfte markieren.</b> In der Spalte „PDF erstellen“ mit 0/1 oder per Doppelklick auswählen.</li>
       <li><b>Formulare erzeugen.</b> „PDFs erstellen“ bzw. „LBV-Formular erstellen“ klicken.</li>
