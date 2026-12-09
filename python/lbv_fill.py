@@ -202,6 +202,78 @@ def suppress_empty_widget_print(writer):
             pass
 
 
+# ----------------------------------------------------------------
+#  Gelbe Fragezeichen (Ausfuellhilfen der LBV-Vorlage) entfernen
+# ----------------------------------------------------------------
+# Kommentar-Symbole (gelbe Notizzettel/Fragezeichen) und ihre Aufklapp-Fenster
+_HILFE_SUBTYPES = ('/Text', '/Popup')
+
+
+def _geerbt(obj, key):
+    """Feld-Eintrag (/FT, /Ff) - bei Bedarf vom Eltern-Feld geerbt."""
+    node = obj
+    while node is not None:
+        if key in node:
+            return node[key]
+        p = node.get('/Parent')
+        node = p.get_object() if p is not None else None
+    return None
+
+
+def _ist_schaltflaeche(obj):
+    """True fuer Schaltflaechen (Pushbutton)."""
+    if str(_geerbt(obj, '/FT') or '') != '/Btn':
+        return False
+    try:
+        ff = int(_geerbt(obj, '/Ff') or 0)
+    except Exception:
+        ff = 0
+    return bool(ff & 65536)            # Bit 17 = Pushbutton
+
+
+def _ist_hilfe(obj):
+    st = str(obj.get('/Subtype', ''))
+    if st in _HILFE_SUBTYPES:
+        return True
+    return st == '/Widget' and _ist_schaltflaeche(obj)
+
+
+def hilfe_symbole_entfernen(writer):
+    """
+    Entfernt die gelben Fragezeichen der LBV-Vorlage (Ausfuellhilfen fuer die
+    Arbeit am Bildschirm) ganz aus dem PDF: Kommentar-Symbole (/Text) samt
+    Aufklapp-Fenster (/Popup) und Schaltflaechen.
+    Acrobat druckt sie nicht, andere PDF-Programme (SumatraPDF, Browser,
+    Windows-Druck) aber teilweise doch. Ganz entfernt erscheinen sie nirgends.
+    """
+    entfernt = 0
+    for page in writer.pages:
+        if '/Annots' not in page:
+            continue
+        behalten = ArrayObject()
+        for ref in page['/Annots']:
+            if _ist_hilfe(ref.get_object()):
+                entfernt += 1
+                continue
+            behalten.append(ref)
+        if len(behalten):
+            page[NameObject('/Annots')] = behalten
+        else:
+            del page['/Annots']
+
+    # Schaltflaechen auch aus der Feldliste des Formulars nehmen
+    try:
+        acro = writer._root_object['/AcroForm'].get_object()
+        if '/Fields' in acro:
+            felder = ArrayObject()
+            for ref in acro['/Fields']:
+                if not _ist_schaltflaeche(ref.get_object()):
+                    felder.append(ref)
+            acro[NameObject('/Fields')] = felder
+    except Exception:
+        pass
+    if entfernt:
+        print(f"Ausfuellhilfen (Fragezeichen) entfernt: {entfernt}")
 
 
 def fill_lbv(json_pfad):
@@ -282,6 +354,9 @@ def fill_lbv(json_pfad):
 
     # Leere Formularfelder: # Kaestchen-Raster beim Drucken unterdruecken
     suppress_empty_widget_print(writer)
+
+    # Gelbe Fragezeichen (Ausfuellhilfen) entfernen - sonst je nach Programm im Ausdruck
+    hilfe_symbole_entfernen(writer)
 
     # Barcode einfügen (benötigt reportlab)
     if pers_nr:
