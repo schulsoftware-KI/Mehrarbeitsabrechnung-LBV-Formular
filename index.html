@@ -284,11 +284,11 @@
 <section id="neu">
   <div class="wrap">
     <div class="section-head">
-      <div class="eyebrow">Neu · 5. Dezember 2026</div>
+      <div class="eyebrow">Neu · 5. und 9. Dezember 2026</div>
       <h2>Abrechnen direkt aus dem Vertretungsplan</h2>
       <p>Neben dem Untis-Export lässt sich jetzt auch eine Vertretungsplan-Datei mit den Tabellen „Vertretungen“ und „Entfälle“ einlesen. Sie kann das ganze Schuljahr umfassen – abgerechnet wird der Monat, den Sie beim Einlesen wählen.</p>
     </div>
-    <div class="features">
+    <div class="features four">
       <div class="feature new">
         <span class="tag new">Import</span>
         <h3>Vertretungsplan importieren</h3>
@@ -304,8 +304,13 @@
         <h3>Richtiger Monat in PDF und LBV-Formular</h3>
         <p>Die neue Tabelle „Abrechnungsmonat“ hält fest, für welchen Monat die Übersicht gilt. Abrechnungs-PDFs und LBV-Formulare übernehmen Monat und Jahr von dort – auch beim Jahreswechsel im Schuljahr – und fragen vorher zur Sicherheit nach.</p>
       </div>
+      <div class="feature new">
+        <span class="tag new">Druck · 9.12.</span>
+        <h3>Keine gelben Fragezeichen mehr im Ausdruck</h3>
+        <p>Die LBV-Vorlage enthält gelbe Fragezeichen als Ausfüllhilfe am Bildschirm. Manche PDF-Programme druckten sie mit, z. B. SumatraPDF, der Browser oder der Windows-Druck. Monats- und Gesamtformulare enthalten sie jetzt nicht mehr – egal, womit gedruckt wird.</p>
+      </div>
     </div>
-    <div class="callout"><b>Aktualisieren:</b> <code>vba/Modul1.bas</code> neu importieren und <code>vba/Modul3.bas</code> zusätzlich importieren (Modul3 wird auch benötigt, wenn Sie nur den Untis-Export nutzen). Danach in der Tabelle Informationen einmal „Buttons erstellen“ klicken. Die Hilfsprogramme (EXE-Dateien) bleiben gleich. Die <a href="beispiel/Vertretungsabrechnung_Beispiel.xlsm" download>Beispieldatei</a> enthält bereits alles, inklusive Beispieldaten in „Vertretungen“ und „Entfälle“.</div>
+    <div class="callout"><b>Aktualisieren:</b> <code>vba/Modul1.bas</code> neu importieren und <code>vba/Modul3.bas</code> zusätzlich importieren (Modul3 wird auch benötigt, wenn Sie nur den Untis-Export nutzen). Danach in der Tabelle Informationen einmal „Buttons erstellen“ klicken. Für die Fragezeichen-Korrektur vom 9.12.: <code>lbv_fill.exe</code> und <code>lbv_merge.exe</code> aus dem <a href="https://github.com/schulsoftware-KI/Mehrarbeitsabrechnung-LBV-Formular/releases/tag/V2">Release V2</a> herunterladen und im Ordner <code>Programme</code> ersetzen. Die <a href="beispiel/Vertretungsabrechnung_Beispiel.xlsm" download>Beispieldatei</a> enthält bereits alles, inklusive Beispieldaten in „Vertretungen“ und „Entfälle“.</div>
   </div>
 </section>
 
